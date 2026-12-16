@@ -16,15 +16,15 @@ pub const SESSIONS: usize = 1;
 const IDLE: Duration = Duration::from_secs(120);
 const BAR: Duration = Duration::from_secs(4);
 const NOTICE: Duration = Duration::from_secs(6);
-const REST_NOTICE: Duration = Duration::from_secs(60);
+const ALERT_GAP: Duration = Duration::from_secs(30);
 const ENTER: Duration = Duration::from_millis(900);
-const READY: Duration = Duration::from_millis(150);
 const CLOCK_EVERY: Duration = Duration::from_secs(1);
 const DRIFT_EVERY: Duration = Duration::from_secs(60);
 const DRIFT_X: f64 = 8.0;
 const DRIFT_Y: f64 = 6.0;
 const STAGE_W: f64 = 894.0;
 const STAGE_H: f64 = 393.0;
+const PORTRAIT_W: f64 = 393.0;
 
 #[derive(Clone, Copy, PartialEq)]
 pub enum Drag {
@@ -33,6 +33,16 @@ pub enum Drag {
     Media(f64),
     Toast(f64),
     Volume(u8),
+    Notice(usize, f64),
+}
+
+#[derive(Clone, PartialEq)]
+pub struct Card {
+    pub key: String,
+    pub title: String,
+    pub text: String,
+    pub at: u64,
+    pub session: bool,
 }
 
 type Timer = StoredValue<Option<TimeoutHandle>>;
@@ -47,24 +57,26 @@ pub struct Ui {
     pub resting: RwSignal<bool>,
     pub bar: RwSignal<bool>,
     pub online: RwSignal<Option<bool>>,
-    pub notice: RwSignal<Option<Finished>>,
+    pub notices: RwSignal<Vec<Finished>>,
     pub notice_on: RwSignal<bool>,
-    pub notice_timed: RwSignal<bool>,
     pub notice_count: RwSignal<u32>,
-    pub waiting: RwSignal<usize>,
+    pub seen_at: RwSignal<f64>,
+    pub cleared: RwSignal<Vec<String>>,
     pub player: RwSignal<Option<String>>,
     pub slide: RwSignal<i32>,
     pub drag: RwSignal<Drag>,
     pub now: RwSignal<f64>,
     pub fit: RwSignal<f64>,
+    pub portrait: RwSignal<bool>,
+    pub stage: RwSignal<(f64, f64)>,
     pub drift: RwSignal<(f64, f64)>,
-    pub ready: RwSignal<bool>,
     pub games: RwSignal<Vec<Game>>,
     pub games_open: RwSignal<bool>,
     pub battery: RwSignal<Option<api::Battery>>,
     idle_timer: Timer,
     bar_timer: Timer,
     notice_timer: Timer,
+    last_alert: StoredValue<f64>,
     enter_timer: Timer,
 }
 
@@ -102,24 +114,26 @@ impl Ui {
             resting: RwSignal::new(false),
             bar: RwSignal::new(true),
             online: RwSignal::new(None),
-            notice: RwSignal::new(None),
+            notices: RwSignal::new(Vec::new()),
             notice_on: RwSignal::new(false),
-            notice_timed: RwSignal::new(false),
             notice_count: RwSignal::new(0),
-            waiting: RwSignal::new(0),
+            seen_at: RwSignal::new(js_sys::Date::now()),
+            cleared: RwSignal::new(Vec::new()),
             player: RwSignal::new(None),
             slide: RwSignal::new(1),
             drag: RwSignal::new(Drag::Still),
             now: RwSignal::new(js_sys::Date::now()),
             fit: RwSignal::new(1.0),
+            portrait: RwSignal::new(false),
+            stage: RwSignal::new((STAGE_W, STAGE_H)),
             drift: RwSignal::new((0.0, 0.0)),
-            ready: RwSignal::new(false),
             games: RwSignal::new(Vec::new()),
             games_open: RwSignal::new(false),
             battery: RwSignal::new(None),
             idle_timer: StoredValue::new(None),
             bar_timer: StoredValue::new(None),
             notice_timer: StoredValue::new(None),
+            last_alert: StoredValue::new(f64::MIN),
             enter_timer: StoredValue::new(None),
         }
     }
@@ -130,7 +144,6 @@ impl Ui {
             return;
         }
         self.tab.set(tab);
-        self.enter(tab);
     }
 
     pub fn step_tab(self, forward: bool) {
@@ -200,15 +213,14 @@ impl Ui {
 
     fn rest(self) {
         self.close_games();
+        self.dismiss();
         self.resting.set(true);
-        if self.notice_on.get_untracked() {
-            self.arm_notice();
-        }
     }
 
     pub fn seen(self) {
-        if self.waiting.get_untracked() > 0 {
-            self.waiting.set(0);
+        self.seen_at.set(js_sys::Date::now());
+        if self.cleared.with_untracked(|keys| !keys.is_empty()) {
+            self.cleared.set(Vec::new());
         }
     }
 
@@ -219,41 +231,91 @@ impl Ui {
             self.go(SESSIONS);
         }
         self.enter(self.tab.get_untracked());
-        if self.notice_on.get_untracked() {
-            self.arm_notice();
-        }
     }
 
     fn notify(self, done: Finished) {
-        api::alert_app(&done.title);
-        self.notice.set(Some(done));
-        self.notice_on.set(true);
-        self.notice_count.update(|count| *count += 1);
-        self.waiting.update(|count| *count += 1);
-        self.arm_notice();
-    }
-
-    fn arm_notice(self) {
-        let resting = self.resting.get_untracked();
-        self.notice_timed.set(!resting);
-        if resting {
-            restart(self.notice_timer, REST_NOTICE, move || self.notice_on.set(false));
-        } else {
-            restart(self.notice_timer, NOTICE, move || self.dismiss());
+        let now = js_sys::Date::now();
+        if now - self.last_alert.get_value() >= ALERT_GAP.as_millis() as f64 {
+            api::alert_app(&done.title);
+            self.last_alert.set_value(now);
         }
+        if self.resting.get_untracked() {
+            return;
+        }
+        if self.notice_on.get_untracked() {
+            self.notices.update(|list| {
+                list.retain(|old| old.id != done.id);
+                list.insert(0, done);
+            });
+        } else {
+            self.notices.set(vec![done]);
+            self.notice_on.set(true);
+        }
+        self.notice_count.update(|count| *count += 1);
+        restart(self.notice_timer, NOTICE, move || self.dismiss());
     }
 
     pub fn dismiss(self) {
         stop(self.notice_timer);
         self.notice_on.set(false);
-        self.notice_timed.set(false);
+    }
+
+    pub fn cards(self) -> Vec<Card> {
+        let seen = (self.seen_at.get() / 1000.0) as u64;
+        let mut cards = Vec::new();
+        self.cleared.with(|cleared| {
+            self.snapshot.with(|snapshot| {
+                let ready: Vec<_> = snapshot.sessions.iter().filter(|session| session.unseen).collect();
+                let at = ready.iter().map(|session| session.updated).max().unwrap_or_default();
+                match ready.as_slice() {
+                    [] => {}
+                    [one] => cards.push(Card { key: String::new(), title: one.title.clone(), text: one.summary.clone(), at, session: true }),
+                    many => {
+                        let titles: Vec<String> = many.iter().map(|session| session.title.clone()).collect();
+                        cards.push(Card { key: String::new(), title: text::ready_count(many.len()), text: text::list(&titles), at, session: true });
+                    }
+                }
+                let fresh = snapshot.notices.iter().filter(|notice| notice.at >= seen && !cleared.contains(&notice.key));
+                cards.extend(fresh.map(|notice| Card { key: notice.key.clone(), title: notice.title.clone(), text: notice.body.clone(), at: notice.at, session: false }));
+            })
+        });
+        cards.sort_by_key(|card| std::cmp::Reverse(card.at));
+        cards
+    }
+
+    pub fn drop_card(self, card: &Card) {
+        if card.session {
+            self.mark_seen(None);
+            api::post("/api/seen".to_owned());
+        } else {
+            self.cleared.update(|keys| keys.push(card.key.clone()));
+            api::post(format!("/api/dismiss/{}", api::segment(&card.key)));
+        }
+    }
+
+    pub fn open_session(self, id: &str) {
+        self.mark_seen(Some(id));
+        api::post(format!("/api/open/{}", api::segment(id)));
+    }
+
+    fn mark_seen(self, id: Option<&str>) {
+        self.snapshot.update(|snapshot| {
+            for session in snapshot.sessions.iter_mut().filter(|session| id.is_none_or(|id| id == session.id)) {
+                session.unseen = false;
+            }
+        });
     }
 }
 
 fn fit(ui: Ui) {
     let size = |value: Result<wasm_bindgen::JsValue, _>| value.ok().and_then(|v| v.as_f64()).unwrap_or(1.0);
     let window = window();
-    ui.fit.set((size(window.inner_width()) / STAGE_W).min(size(window.inner_height()) / STAGE_H));
+    let (width, height) = (size(window.inner_width()), size(window.inner_height()));
+    let portrait = height > width;
+    let fit = if portrait { width / PORTRAIT_W } else { (width / STAGE_W).min(height / STAGE_H) };
+    ui.fit.set(fit);
+    ui.portrait.set(portrait);
+    ui.stage.set(if portrait { (PORTRAIT_W, height / fit) } else { (STAGE_W, STAGE_H) });
 }
 
 fn start(ui: Ui) {
@@ -270,7 +332,6 @@ fn start(ui: Ui) {
     api::watch_battery(ui);
     let random = || js_sys::Math::random() * 2.0 - 1.0;
     let _ = set_interval_with_handle(move || ui.drift.set((random() * DRIFT_X, random() * DRIFT_Y)), DRIFT_EVERY);
-    set_timeout(move || ui.ready.set(true), READY);
     ui.touch();
 }
 
@@ -282,17 +343,19 @@ fn app(ui: Ui) -> impl IntoView {
             "stage",
             &[
                 ("is-resting", resting),
+                ("is-portrait", ui.portrait.get()),
                 ("is-bar-hidden", resting || !ui.bar.get()),
-                ("is-ready", ui.ready.get()),
                 ("is-dragging-tabs", matches!(drag, Drag::Tabs(_))),
                 ("is-dragging-media", matches!(drag, Drag::Media(_))),
                 ("is-dragging-toast", matches!(drag, Drag::Toast(_))),
+                ("is-dragging-notice", matches!(drag, Drag::Notice(..))),
             ],
         )
     };
     let stage_style = move || {
         let (dx, dy) = ui.drift.get();
-        format!("--fit:{};--dx:{dx}px;--dy:{dy}px", ui.fit.get())
+        let (width, height) = ui.stage.get();
+        format!("--fit:{};--stage-w:{width}px;--stage-h:{height}px;--dx:{dx}px;--dy:{dy}px", ui.fit.get())
     };
     view! {
         <main class=stage_class style=stage_style>

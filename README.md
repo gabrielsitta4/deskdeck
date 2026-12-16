@@ -5,7 +5,7 @@
 [![Android](https://img.shields.io/badge/Android-9%2B-3ddc84?style=for-the-badge)](https://developer.android.com/)
 [![License](https://img.shields.io/badge/license-GPL--3.0-green?style=for-the-badge)](LICENSE)
 
-A desk panel for an Android phone that sits next to a Linux PC. The phone shows a deck of buttons that run commands on the PC, the media that is playing, the sound output and volume, open Claude Code sessions and the weather. After two minutes without a touch it switches to a rest screen with the clock. When the PC shuts down or sleeps the phone locks itself, and it turns back on when the PC returns.
+A desk panel for an Android phone that sits next to a Linux PC. The phone shows a deck of buttons that run commands on the PC, the media that is playing, the sound output and volume, open Claude Code sessions and the weather. After two minutes without a touch it switches to a rest screen with the clock and the latest desktop notifications from Omarchy; swiping one away also closes it on the PC. Held upright, as on an iPhone opened from Safari, the page switches to a portrait layout. When the PC shuts down or sleeps the phone locks itself, and it turns back on when the PC returns.
 
 ## Parts
 

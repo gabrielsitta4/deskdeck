@@ -3,7 +3,8 @@ use crate::{Drag, SESSIONS, Ui, api, classes, current_player, icons, text};
 use leptos::prelude::*;
 
 const MIN_SLOTS: usize = 12;
-const ROW: usize = 4;
+const COLUMNS: usize = 4;
+const COLUMNS_TALL: usize = 3;
 
 pub fn icon(name: &str) -> impl IntoView + use<> {
     view! { <span class="ico" inner_html=icons::svg(name)></span> }
@@ -48,40 +49,35 @@ pub fn digits(time: Memo<String>) -> impl IntoView {
     }
 }
 
-pub fn weather(ui: Ui, class: &'static str) -> impl IntoView {
+pub fn weather(ui: Ui, class: &'static str, with_city: bool) -> impl IntoView {
     let now = Memo::new(move |_| ui.snapshot.with(|snapshot| snapshot.weather.clone()));
     move || {
         now.get().map(|weather| {
             let (sky_icon, words) = text::sky(weather.code, weather.is_day);
-            view! { <div class=class>{icon(sky_icon)}{format!("{}° {words} · {}° / {}°", weather.temperature, weather.high, weather.low)}</div> }
+            let label = if with_city { format!("{} {}°", weather.city, weather.temperature) } else { format!("{}° {words}", weather.temperature) };
+            view! { <div class=class>{icon(sky_icon)}{label}</div> }
         })
     }
 }
 
-pub fn quota(ui: Ui, class: &'static str, with_reset: bool) -> impl IntoView {
-    let weekly = Memo::new(move |_| ui.snapshot.with(|snapshot| snapshot.weekly.clone()));
-    move || {
-        weekly.get().map(|weekly| {
-            view! {
-                <div class=class on:click=move |_| ui.go(SESSIONS)>
-                    <div class="quota__label"><span>{text::get().this_week}</span><span>{format!("{}%", weekly.percent)}</span></div>
-                    <div class="quota__bar"><i class="quota__fill" style=format!("--q:{}%", weekly.percent)></i></div>
-                    {with_reset.then(|| view! { <div class="quota__when">{text::renews(&weekly.resets_at)}</div> })}
-                </div>
-            }
-        })
-    }
+pub fn quota(ui: Ui, class: &'static str) -> impl IntoView {
+    let percent = Memo::new(move |_| ui.snapshot.with(|snapshot| snapshot.weekly.as_ref().map(|weekly| weekly.percent)));
+    move || percent.get().map(|percent| view! { <div class=class on:click=move |_| ui.go(SESSIONS)>"Claude"<b class="quota__value">{format!("{percent}%")}</b></div> })
 }
 
 fn clock(ui: Ui) -> impl IntoView {
     let time = Memo::new(move |_| text::time(ui.now.get()));
     let date = Memo::new(move |_| text::date(ui.now.get()));
+    let hello = Memo::new(move |_| text::hello(ui.now.get()));
     view! {
         <div class="clock">
+            <div class="clock__hello">{hello}</div>
             <div class="clock__time">{digits(time)}</div>
             <div class="clock__date">{date}</div>
-            {weather(ui, "clock__weather")}
-            {quota(ui, "quota clock__quota", false)}
+            <div class="clock__line">
+                {weather(ui, "clock__weather", false)}
+                {quota(ui, "quota")}
+            </div>
         </div>
     }
 }
@@ -166,7 +162,8 @@ fn tiles(ui: Ui) -> impl IntoView {
         <div class="tiles">
             {move || {
                 page.get().map(|page| {
-                    let slots = page.buttons.len().max(MIN_SLOTS).next_multiple_of(ROW);
+                    let columns = if ui.portrait.get() { COLUMNS_TALL } else { COLUMNS };
+                    let slots = page.buttons.len().max(MIN_SLOTS).next_multiple_of(columns);
                     (0..slots)
                         .map(|index| match page.buttons.get(index) {
                             Some(button) => tile(ui, audio, page.id.clone(), index, button.clone()).into_any(),

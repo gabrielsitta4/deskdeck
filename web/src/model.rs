@@ -7,6 +7,8 @@ pub struct Snapshot {
     pub sessions: Vec<Session>,
     pub weekly: Option<Weekly>,
     pub weather: Option<Weather>,
+    #[serde(default)]
+    pub notices: Vec<Notice>,
 }
 
 impl Snapshot {
@@ -36,11 +38,20 @@ pub struct Levels {
 
 #[derive(Deserialize, Clone, PartialEq)]
 pub struct Session {
+    pub id: String,
     pub title: String,
-    pub project: String,
     pub status: Status,
-    pub last_message: String,
+    pub summary: String,
     pub updated: u64,
+    pub since: Option<String>,
+    pub activity: Option<Activity>,
+    pub unseen: bool,
+}
+
+#[derive(Deserialize, Clone, PartialEq)]
+pub struct Activity {
+    pub tool: String,
+    pub detail: String,
 }
 
 #[derive(Deserialize, Clone, Copy, PartialEq)]
@@ -54,20 +65,27 @@ pub enum Status {
 #[derive(Deserialize, Clone, PartialEq)]
 pub struct Weekly {
     pub percent: u8,
-    pub resets_at: String,
 }
 
 #[derive(Deserialize, Clone, PartialEq)]
 pub struct Weather {
+    pub city: String,
     pub temperature: i32,
     pub code: u8,
     pub is_day: bool,
-    pub high: i32,
-    pub low: i32,
+}
+
+#[derive(Deserialize, Clone, PartialEq)]
+pub struct Notice {
+    pub key: String,
+    pub title: String,
+    pub body: String,
+    pub at: u64,
 }
 
 #[derive(Deserialize, Clone, PartialEq)]
 pub struct Finished {
+    pub id: String,
     pub title: String,
     pub summary: String,
 }

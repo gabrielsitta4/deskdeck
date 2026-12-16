@@ -12,9 +12,10 @@ const SWIPE_SPEED: f64 = 0.5;
 const MEDIA_SWIPE: f64 = 50.0;
 const MEDIA_FOLLOW: f64 = 0.6;
 const TOAST_SWIPE: f64 = 30.0;
+const NOTICE_SWIPE: f64 = 90.0;
 const EDGE_PULL: f64 = 0.3;
 const VOLUME_SPAN: f64 = 200.0;
-const PRESSABLE: &str = ".tile:not(.tile--ghost), .play, .media__btn, .rail__btn, .game";
+const PRESSABLE: &str = ".tile:not(.tile--ghost), .play, .media__btn, .rail__btn, .game, .session";
 
 #[derive(Clone, Copy, PartialEq)]
 enum Kind {
@@ -22,6 +23,7 @@ enum Kind {
     Media,
     Toast,
     Volume,
+    Notice(usize),
 }
 
 #[derive(Clone, Copy)]
@@ -98,11 +100,10 @@ impl Touch {
         let element = target(event);
         if self.ui.resting.get_untracked() {
             self.swallow.set_value(true);
-            if inside(&element, ".toast__close, .rest__close") {
-                self.ui.dismiss();
-                self.ui.seen();
-            } else {
-                self.ui.wake(inside(&element, ".toast, .rest__ready"));
+            let card = element.as_ref().and_then(|element| element.closest(".notice").ok().flatten());
+            match card.and_then(|card| card.get_attribute("data-index")?.parse().ok()) {
+                Some(index) => self.start(event, Kind::Notice(index), 0.0),
+                None => self.ui.wake(false),
             }
             return;
         }
@@ -117,12 +118,16 @@ impl Touch {
             } else {
                 Kind::Tabs
             };
-            let (x, y, at) = (event.client_x() as f64, event.client_y() as f64, event.time_stamp());
-            self.gesture.set_value(Some(Gesture { x, y, at, kind, active: false, dx: 0.0, dy: 0.0, from: from.unwrap_or_default() }));
+            self.start(event, kind, from.unwrap_or_default());
         }
         if let Some(pressable) = element.and_then(|element| element.closest(PRESSABLE).ok().flatten()) {
             let _ = pressable.class_list().add_1("is-pressed");
         }
+    }
+
+    fn start(self, event: &PointerEvent, kind: Kind, from: f64) {
+        let (x, y, at) = (event.client_x() as f64, event.client_y() as f64, event.time_stamp());
+        self.gesture.set_value(Some(Gesture { x, y, at, kind, active: false, dx: 0.0, dy: 0.0, from }));
     }
 
     fn moved(self, event: &PointerEvent) {
@@ -138,7 +143,7 @@ impl Touch {
             let started = match gesture.kind {
                 Kind::Toast => gesture.dy < -SLOP,
                 Kind::Volume => gesture.dy.abs() > SLOP,
-                Kind::Tabs | Kind::Media => horizontal,
+                Kind::Tabs | Kind::Media | Kind::Notice(_) => horizontal,
             };
             if started {
                 gesture.active = true;
@@ -152,6 +157,7 @@ impl Touch {
                 Kind::Media => Drag::Media(gesture.dx * MEDIA_FOLLOW),
                 Kind::Toast => Drag::Toast(gesture.dy.min(0.0)),
                 Kind::Volume => Drag::Volume(volume(gesture)),
+                Kind::Notice(index) => Drag::Notice(index, gesture.dx),
             };
             if self.ui.drag.get_untracked() != drag {
                 self.ui.drag.set(drag);
@@ -190,6 +196,9 @@ impl Touch {
         self.release();
         let ended = self.gesture.get_value();
         self.gesture.set_value(None);
+        if let Some(Gesture { kind: Kind::Notice(index), active: false, .. }) = ended {
+            self.open_card(index);
+        }
         let Some(gesture) = ended.filter(|gesture| gesture.active) else { return };
         let speed = gesture.dx / (event.time_stamp() - gesture.at).max(1.0);
         match gesture.kind {
@@ -197,6 +206,7 @@ impl Touch {
             Kind::Tabs if gesture.dx > SWIPE || speed > SWIPE_SPEED => self.ui.step_tab(false),
             Kind::Media if gesture.dx.abs() > MEDIA_SWIPE => self.ui.step_player(if gesture.dx < 0.0 { 1 } else { -1 }),
             Kind::Toast if gesture.dy < -TOAST_SWIPE => self.ui.dismiss(),
+            Kind::Notice(index) if gesture.dx.abs() > NOTICE_SWIPE => self.drop_card(index),
             Kind::Volume => self.ui.snapshot.update(|snapshot| {
                 if let Some(levels) = snapshot.audio.as_mut() {
                     levels.volume = volume(gesture);
@@ -204,6 +214,17 @@ impl Touch {
                 }
             }),
             _ => {}
+        }
+    }
+
+    fn open_card(self, index: usize) {
+        let session = untrack(|| self.ui.cards()).get(index).is_some_and(|card| card.session);
+        self.ui.wake(session);
+    }
+
+    fn drop_card(self, index: usize) {
+        if let Some(card) = untrack(|| self.ui.cards()).get(index) {
+            self.ui.drop_card(card);
         }
     }
 

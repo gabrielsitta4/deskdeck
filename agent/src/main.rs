@@ -1,7 +1,9 @@
 mod audio;
 mod config;
 mod games;
+mod hyprland;
 mod media;
+mod notices;
 mod sessions;
 mod usage;
 mod weather;
@@ -18,7 +20,7 @@ use futures_util::stream::{self, Stream, StreamExt};
 use serde::{Deserialize, Serialize};
 use std::convert::Infallible;
 use std::path::PathBuf;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 use tokio::sync::{broadcast, watch};
@@ -36,6 +38,7 @@ struct Snapshot {
     sessions: Vec<sessions::Session>,
     weekly: Option<usage::Weekly>,
     weather: Option<weather::Weather>,
+    notices: Vec<notices::Notice>,
 }
 
 struct Shared {
@@ -45,6 +48,7 @@ struct Shared {
     snapshot: watch::Sender<Snapshot>,
     finished: broadcast::Sender<sessions::Finished>,
     audio_changes: AtomicU64,
+    tracker: Mutex<sessions::Tracker>,
 }
 
 type App = Arc<Shared>;
@@ -70,6 +74,7 @@ async fn main() {
         snapshot: watch::Sender::new(Snapshot::default()),
         finished: broadcast::Sender::new(16),
         audio_changes: AtomicU64::new(0),
+        tracker: Mutex::default(),
     });
 
     tokio::spawn(watch_pc(app.clone(), home));
@@ -85,6 +90,9 @@ async fn main() {
         .route("/cover/{id}", get(game_cover))
         .route("/icon/{app}", get(app_icon))
         .route("/game/{id}", post(play_game))
+        .route("/dismiss/{key}", post(dismiss_notice))
+        .route("/open/{id}", post(open_session))
+        .route("/seen", post(see_all))
         .route_layer(middleware::from_fn_with_state(app.clone(), require_key));
     let router = Router::new()
         .nest("/api", api)
@@ -100,21 +108,22 @@ async fn main() {
 async fn watch_pc(app: App, home: PathBuf) {
     let records_dir = home.join(".claude/state/sessions");
     let usage_file = home.join(".cache/claude-statusline/usage.json");
-    let mut tracker = sessions::Tracker::default();
+    let notices_dir = home.join(".local/state/omarchy/notifications");
     let mut ticker = tokio::time::interval(TICK);
     loop {
         ticker.tick().await;
         let changes = app.audio_changes.load(Ordering::Relaxed);
-        let (media, audio) = tokio::join!(media::tracks(&app.bus), audio::levels(&app.config.outputs));
+        let (media, audio, focused) = tokio::join!(media::tracks(&app.bus), audio::levels(&app.config.outputs), hyprland::focused_pid());
         let media = media.unwrap_or_else(|e| {
             eprintln!("media: {e}");
             Vec::new()
         });
-        let (sessions, finished) = tracker.scan(&records_dir);
+        let (sessions, finished) = app.tracker.lock().expect("tracker lock").scan(&records_dir, focused);
         let weekly = usage::weekly(&usage_file);
+        let notices = notices::recent(&notices_dir);
         app.snapshot.send_if_modified(|current| {
             let audio = if app.audio_changes.load(Ordering::Relaxed) == changes { audio } else { current.audio.clone() };
-            let next = Snapshot { media, audio, sessions, weekly, weather: current.weather.clone() };
+            let next = Snapshot { media, audio, sessions, weekly, weather: current.weather.clone(), notices };
             let changed = *current != next;
             if changed {
                 *current = next;
@@ -237,6 +246,40 @@ async fn play_game(State(app): State<App>, Path(id): Path<String>) -> StatusCode
         Some(game) => run_detached(&game.launch),
         None => StatusCode::NOT_FOUND,
     }
+}
+
+async fn dismiss_notice(State(app): State<App>, Path(key): Path<String>) -> StatusCode {
+    let title = app.snapshot.borrow().notices.iter().find(|notice| notice.key == key).map(|notice| notice.title.clone());
+    match title {
+        Some(title) => outcome(notices::dismiss(&title).await),
+        None => StatusCode::NOT_FOUND,
+    }
+}
+
+async fn open_session(State(app): State<App>, Path(id): Path<String>) -> StatusCode {
+    let window = app.tracker.lock().expect("tracker lock").window(&id);
+    mark_seen(&app, Some(&id));
+    match window {
+        Some(pid) => outcome(hyprland::focus(pid).await),
+        None => StatusCode::NOT_FOUND,
+    }
+}
+
+async fn see_all(State(app): State<App>) -> StatusCode {
+    mark_seen(&app, None);
+    outcome(notices::dismiss(notices::CLAUDE).await)
+}
+
+fn mark_seen(app: &Shared, id: Option<&str>) {
+    app.tracker.lock().expect("tracker lock").mark_seen(id);
+    app.snapshot.send_if_modified(|current| {
+        let mut changed = false;
+        for session in current.sessions.iter_mut().filter(|session| session.unseen && id.is_none_or(|id| id == session.id)) {
+            session.unseen = false;
+            changed = true;
+        }
+        changed
+    });
 }
 
 fn run_detached(command: &str) -> StatusCode {

@@ -4,8 +4,9 @@ use std::sync::OnceLock;
 use wasm_bindgen::JsValue;
 
 pub struct Text {
-    pub this_week: &'static str,
-    pub renews: &'static str,
+    pub morning: &'static str,
+    pub afternoon: &'static str,
+    pub evening: &'static str,
     pub nothing_playing: &'static str,
     pub deck: &'static str,
     pub sessions: &'static str,
@@ -15,12 +16,22 @@ pub struct Text {
     pub working: &'static str,
     pub done: &'static str,
     pub interrupted: &'static str,
+    pub stopped_by_you: &'static str,
+    pub new_mark: &'static str,
+    pub new_one: &'static str,
+    pub new_many: &'static str,
+    pub open_on_pc: &'static str,
+    pub editing: &'static str,
+    pub reading: &'static str,
+    pub searching: &'static str,
+    pub looking_up: &'static str,
     pub just_now: &'static str,
     pub minutes_ago: &'static str,
     pub hours_ago: &'static str,
     pub ready: &'static str,
-    pub ready_one: &'static str,
     pub ready_many: &'static str,
+    pub and: &'static str,
+    pub more: &'static str,
     pub close: &'static str,
     pub games: &'static str,
     pub installed: &'static str,
@@ -36,8 +47,9 @@ pub struct Text {
 }
 
 const EN: Text = Text {
-    this_week: "Claude this week",
-    renews: "renews {day}, {time}",
+    morning: "Good morning",
+    afternoon: "Good afternoon",
+    evening: "Good evening",
     nothing_playing: "Nothing playing",
     deck: "Deck",
     sessions: "Sessions",
@@ -46,13 +58,23 @@ const EN: Text = Text {
     no_sessions: "No sessions open",
     working: "Working",
     done: "Done",
-    interrupted: "Interrupted",
+    interrupted: "Stopped",
+    stopped_by_you: "You stopped it.",
+    new_mark: "new",
+    new_one: "1 new",
+    new_many: "{n} new",
+    open_on_pc: "Open on the PC",
+    editing: "Editing {d}",
+    reading: "Reading {d}",
+    searching: "Searching {d}",
+    looking_up: "Looking up {d}",
     just_now: "now",
     minutes_ago: "{n} min ago",
     hours_ago: "{n} h ago",
     ready: "Done: ",
-    ready_one: "1 session done",
     ready_many: "{n} sessions done",
+    and: " and ",
+    more: "{n} more",
     close: "Close",
     games: "Games",
     installed: "{n} installed",
@@ -68,8 +90,9 @@ const EN: Text = Text {
 };
 
 const PT: Text = Text {
-    this_week: "Claude na semana",
-    renews: "renova {day}, {time}",
+    morning: "Bom dia",
+    afternoon: "Boa tarde",
+    evening: "Boa noite",
     nothing_playing: "Nada tocando",
     deck: "Deck",
     sessions: "Sessões",
@@ -78,13 +101,23 @@ const PT: Text = Text {
     no_sessions: "Nenhuma sessão aberta",
     working: "Trabalhando",
     done: "Pronta",
-    interrupted: "Interrompida",
+    interrupted: "Parada",
+    stopped_by_you: "Você interrompeu.",
+    new_mark: "nova",
+    new_one: "1 nova",
+    new_many: "{n} novas",
+    open_on_pc: "Abrir no PC",
+    editing: "Editando {d}",
+    reading: "Lendo {d}",
+    searching: "Procurando {d}",
+    looking_up: "Pesquisando {d}",
     just_now: "agora",
     minutes_ago: "há {n} min",
     hours_ago: "há {n} h",
     ready: "Pronta: ",
-    ready_one: "1 sessão pronta",
     ready_many: "{n} sessões prontas",
+    and: " e ",
+    more: "mais {n}",
     close: "Fechar",
     games: "Jogos",
     installed: "{n} instalados",
@@ -126,16 +159,17 @@ pub fn time(now_ms: f64) -> String {
 
 pub fn date(now_ms: f64) -> String {
     let date = Date::new(&now_ms.into());
-    date.to_locale_date_string(locale(), &options(&[("weekday", "long"), ("day", "numeric"), ("month", "long")])).into()
+    let text: String = date.to_locale_date_string(locale(), &options(&[("weekday", "long"), ("day", "numeric"), ("month", "long")])).into();
+    let mut chars = text.chars();
+    chars.next().map(|first| first.to_uppercase().chain(chars).collect()).unwrap_or_default()
 }
 
-pub fn renews(resets_at: &str) -> String {
-    let date = Date::new(&resets_at.into());
-    if date.get_time().is_nan() {
-        return String::new();
+pub fn hello(now_ms: f64) -> &'static str {
+    match Date::new(&now_ms.into()).get_hours() {
+        5..=11 => get().morning,
+        12..=17 => get().afternoon,
+        _ => get().evening,
     }
-    let day: String = date.to_locale_date_string(locale(), &options(&[("weekday", "short")])).into();
-    get().renews.replace("{day}", &day).replace("{time}", &hour_minute(&date))
 }
 
 pub fn ago(now_ms: f64, updated_s: u64) -> String {
@@ -155,7 +189,41 @@ pub fn open_count(count: usize) -> String {
 }
 
 pub fn ready_count(count: usize) -> String {
-    plural(get().ready_one, get().ready_many, count)
+    get().ready_many.replace("{n}", &count.to_string())
+}
+
+pub fn new_count(count: usize) -> String {
+    plural(get().new_one, get().new_many, count)
+}
+
+pub fn list(items: &[String]) -> String {
+    match items {
+        [] => String::new(),
+        [one] => one.clone(),
+        [rest @ .., last] => format!("{}{}{last}", rest.join(", "), get().and),
+    }
+}
+
+pub fn activity(tool: &str, detail: &str) -> String {
+    let text = get();
+    let template = match tool {
+        "Edit" | "MultiEdit" | "Write" | "NotebookEdit" => text.editing,
+        "Read" => text.reading,
+        "Grep" | "Glob" => text.searching,
+        "WebSearch" | "WebFetch" => text.looking_up,
+        _ if detail.is_empty() => return tool.to_owned(),
+        _ => return detail.to_owned(),
+    };
+    template.replace("{d}", detail)
+}
+
+pub fn seconds(iso: &str) -> Option<u64> {
+    let ms = Date::new(&iso.into()).get_time();
+    (!ms.is_nan()).then(|| (ms / 1000.0) as u64)
+}
+
+pub fn more(count: usize) -> String {
+    get().more.replace("{n}", &count.to_string())
 }
 
 fn plural(one: &str, many: &str, count: usize) -> String {

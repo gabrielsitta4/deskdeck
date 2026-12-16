@@ -1,38 +1,38 @@
-@font-face { font-family:'Figtree'; src:url('figtree-latin.woff2') format('woff2'); font-weight:300 900; font-display:swap; }
+@font-face { font-family:'Inter'; src:url('inter.woff2') format('woff2'); font-weight:100 900; font-display:swap; }
 :root {
-  --black:#000000; --white:#ffffff; --gray-900:#1c1c1e; --gray-800:#2c2c2e;
+  --black:#000000; --white:#ffffff; --gray-950:#0e0f12; --gray-925:#1c1e23; --gray-900:#1c1c1e; --gray-800:#2c2c2e;
   --gray-a24:rgba(118,118,128,.24); --gray-a36:rgba(120,120,128,.36); --gray-900-a94:rgba(28,28,30,.94);
   --label-a86:rgba(255,255,255,.86); --label-a60:rgba(235,235,245,.6); --label-a30:rgba(235,235,245,.3);
   --blue-500:#0091ff; --blue-a16:rgba(0,145,255,.16);
-  --green-500:#30d158; --green-a16:rgba(48,209,88,.16); --green-a70:rgba(48,209,88,.7); --green-a0:rgba(48,209,88,0);
+  --green-500:#30d158; --green-a16:rgba(48,209,88,.16); --green-a45:rgba(48,209,88,.45); --green-a70:rgba(48,209,88,.7); --green-a0:rgba(48,209,88,0);
   --red-500:#ff4245; --pink-500:#ff2d55; --orange-500:#ff8d28; --yellow-500:#ffd600; --shadow-a50:rgba(0,0,0,.5); --black-a55:rgba(0,0,0,.55);
 
-  --sky:var(--black); --card:var(--gray-900); --raised:var(--gray-800); --fill:var(--gray-a24); --fill2:var(--gray-a36);
+  --sky:var(--black); --rest-sky:var(--gray-950); --rest-card:var(--gray-925); --card:var(--gray-900); --raised:var(--gray-800); --fill:var(--gray-a24); --fill2:var(--gray-a36);
   --fg:var(--white); --fg2:var(--label-a60); --fg3:var(--label-a30); --fg-rest:var(--label-a86); --on-fg:var(--black);
-  --ok:var(--green-500); --ok-soft:var(--green-a16); --work:var(--blue-500); --work-soft:var(--blue-a16); --alert:var(--red-500);
+  --ok:var(--green-500); --ok-soft:var(--green-a16); --ok-ring:var(--green-a45); --work:var(--blue-500); --work-soft:var(--blue-a16); --alert:var(--red-500);
   --ping-from:var(--green-a70); --ping-to:var(--green-a0);
   --art-default:linear-gradient(140deg, var(--pink-500), var(--orange-500) 55%, var(--yellow-500));
   --rail-bg:var(--gray-900-a94); --scrim:var(--black-a55); --blur-scrim:blur(10px);
   --shadow-toast:0 12px 32px var(--shadow-a50);
 
-  --s1:2px; --s2:4px; --s3:6px; --s4:8px; --s5:10px; --s6:12px; --s7:14px; --s8:16px; --s9:18px; --s10:20px; --s12:24px; --s22:44px; --s28:56px;
-  --r-md:12px; --r-tile:20px; --r-card:24px; --r-full:50%; --r-capsule:999px;
-  --font:'Figtree',system-ui,sans-serif;
-  --t-rest:150px; --t-clock:76px; --t-title:22px; --t-large:20px; --t-body:16px; --t-label:15px; --t-sub:14px; --t-foot:13px; --t-cap:12px; --t-tiny:11px;
-  --l-rest:130px; --l-clock:76px; --l-body:20px; --l-foot:18px;
-  --ls-rest:-6px; --ls-clock:-2.5px; --ls-caps:.6px;
+  --s1:2px; --s2:4px; --s3:6px; --s4:8px; --s5:10px; --s6:12px; --s7:14px; --s8:16px; --s9:18px; --s10:20px; --s12:24px; --s16:32px; --s28:56px;
+  --r-sm:7px; --r-md:12px; --r-tile:20px; --r-card:24px; --r-full:50%; --r-capsule:999px;
+  --font:'Inter',system-ui,sans-serif;
+  --t-rest:125px; --t-rest-tall:116px; --t-clock:80px; --t-hello-tall:18px; --t-date-tall:17px; --t-title:22px; --t-large:20px; --t-body:16px; --t-label:15px; --t-sub:14px; --t-foot:13px; --t-cap:12px; --t-tiny:11px;
+  --l-tight:.82; --l-body:20px; --l-foot:18px;
+  --ls-clock:-.03em; --ls-caps:.6px;
   --w-medium:500; --w-semibold:600; --w-bold:700; --w-heavy:800;
   --z-rest:3; --z-rail:4; --z-sheet:5; --z-toast:6;
 
-  --stage-w:894px; --stage-h:393px; --side-w:292px; --art:72px; --play:52px; --dot:10px; --status-dot:7px; --bar-h:6px;
-  --eq-h:9px; --pager-dot:6px; --pager-on:14px; --quota-w:200px; --quota-rest-w:240px; --toast-dot:26px; --toast-w:330px; --close:32px; --sheet-rise:24px; --game-cols:8; --game-icon:56%;
+  --side-w:292px; --art:72px; --play:52px; --dot:10px; --status-dot:7px;
+  --eq-h:9px; --pager-dot:6px; --pager-on:14px; --toast-dot:26px; --close:32px; --sheet-rise:24px; --game-cols:8; --game-cols-tall:4; --game-icon:56%; --line-h:28px; --notice-w:400px; --notice-w-tall:345px; --notice-ico:26px; --notice-ico-tall:32px; --rest-dim:.5; --ring:1.5px;
   --rail-h:36px; --rail-btn-w:44px; --rail-btn-h:32px; --toast-hide:-20px; --rise:16px; --slide:40px; --bump:-5px; --ping-ring:12px;
   --ico:24px; --ico-sm:18px; --ico-md:20px; --ico-lg:26px; --ico-xl:28px; --ico-check:16px;
 
   --ease:linear(0, 0.003 1.1%, 0.024 3.2%, 0.071 5.8%, 0.145 8.9%, 0.24 12.5%, 0.347 16.4%, 0.458 20.7%, 0.564 25.3%, 0.66 30.2%, 0.742 35.4%, 0.81 40.8%, 0.864 46.5%, 0.905 52.4%, 0.936 58.6%, 0.958 65%, 0.974 71.6%, 0.985 78.4%, 0.992 85.4%, 0.997 92.6%, 1);
   --ease-out:ease-out; --ease-std:ease; --ease-io:ease-in-out; --ease-flat:linear;
   --d-press:.12s; --d-quick:.2s; --d-fade:.3s; --d-bar:.4s; --d-pop:.45s; --d-spring:.5s; --d-slide:.55s; --d-rest:.6s; --d-roll:.6s;
-  --d-move:.65s; --d-enter:.7s; --d-eq:.9s; --d-ping:1.1s; --d-fill:1.4s; --d-drift:1.4s; --d-loop:1.6s; --d-notice:6s; --d-stagger:30ms; --d-delay:.1s;
+  --d-move:.65s; --d-enter:.7s; --d-eq:.9s; --d-ping:1.1s; --d-drift:1.4s; --d-loop:1.6s; --d-notice:6s; --d-stagger:30ms; --d-delay:.1s;
   color-scheme:dark;
 }
 @supports not (transition-timing-function:linear(0, 1)) {
