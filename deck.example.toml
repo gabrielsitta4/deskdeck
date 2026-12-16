@@ -1,0 +1,29 @@
+port = 8780
+key = "change-me"
+www = "/path/to/deskdeck/web/dist"
+game_apps = ["com.hypixel.HytaleLauncher", "minecraft-launcher"]
+outputs = [
+  { label = "Headset", icon = "headphones", sink = "alsa_output.usb-headset.analog-stereo" },
+  { label = "Speakers", icon = "speaker", sink = "alsa_output.usb-speakers.analog-stereo" },
+]
+
+[weather]
+city = "São Paulo"
+lat = -23.55
+lon = -46.63
+
+[[pages]]
+id = "main"
+title = "Deck"
+buttons = [
+  { label = "Terminal", icon = "terminal", app = "com.mitchellh.ghostty", run = "uwsm-app -- xdg-terminal-exec" },
+  { label = "Firefox", icon = "globe", app = "firefox", run = "omarchy-launch-browser" },
+  { label = "VS Code", icon = "code", app = "com.microsoft.VSCode", run = "uwsm-app -- code" },
+  { label = "Steam", icon = "gamepad", app = "steam", run = "uwsm-app -- steam" },
+  { label = "Claude Code", icon = "spark", app = "omarchy-agent-claude", run = "cd ~/Work && omarchy-launch-tui claude" },
+  { label = "Screenshot", icon = "cam", run = "omarchy-capture-screenshot" },
+  { label = "Mic", icon = "mic", run = "omarchy-audio-input-mute", shows = "mic" },
+  { label = "Sound", icon = "volup", run = "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle", shows = "volume" },
+  { label = "Output", icon = "speaker", output = true, shows = "output" },
+  { label = "Games", icon = "joystick", games = true },
+]
