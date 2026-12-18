@@ -16,6 +16,7 @@ pub const SESSIONS: usize = 1;
 const IDLE: Duration = Duration::from_secs(120);
 const BAR: Duration = Duration::from_secs(4);
 const NOTICE: Duration = Duration::from_secs(6);
+const CARD_LIFE: Duration = Duration::from_secs(30 * 60);
 const ALERT_GAP: Duration = Duration::from_secs(30);
 const ENTER: Duration = Duration::from_millis(900);
 const CLOCK_EVERY: Duration = Duration::from_secs(1);
@@ -283,6 +284,13 @@ impl Ui {
         cards
     }
 
+    fn expire_cards(self) {
+        let now = (js_sys::Date::now() / 1000.0) as u64;
+        for card in untrack(|| self.cards()).iter().filter(|card| now.saturating_sub(card.at) > CARD_LIFE.as_secs()) {
+            self.drop_card(card);
+        }
+    }
+
     pub fn drop_card(self, card: &Card) {
         if card.session {
             self.mark_seen(None);
@@ -328,7 +336,13 @@ fn start(ui: Ui) {
     api::watch_link(ui);
     gestures::listen(ui);
     api::expose("deskdeckTouch", move || ui.touch());
-    let _ = set_interval_with_handle(move || ui.now.set(js_sys::Date::now()), CLOCK_EVERY);
+    let _ = set_interval_with_handle(
+        move || {
+            ui.now.set(js_sys::Date::now());
+            ui.expire_cards();
+        },
+        CLOCK_EVERY,
+    );
     api::watch_battery(ui);
     let random = || js_sys::Math::random() * 2.0 - 1.0;
     let _ = set_interval_with_handle(move || ui.drift.set((random() * DRIFT_X, random() * DRIFT_Y)), DRIFT_EVERY);
