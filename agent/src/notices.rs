@@ -3,6 +3,8 @@ use std::path::Path;
 use tokio::process::Command;
 
 pub const CLAUDE: &str = "Claude Code";
+const BROWSER_PERMISSION: &str = "O Claude precisa da sua permissão";
+const BROWSER_QUESTION: &str = "O Claude tem uma pergunta";
 const KEEP: usize = 20;
 const DISMISSED: &str = "dismissed";
 
@@ -39,7 +41,7 @@ fn rows(file: &Path) -> Vec<Row> {
 fn pick(rows: Vec<Row>) -> Vec<Notice> {
     let mut notices: Vec<Notice> = Vec::new();
     for row in rows {
-        if from_claude(&row.summary) || notices.iter().any(|notice| notice.key == row.key) {
+        if from_claude(&row) || notices.iter().any(|notice| notice.key == row.key) {
             continue;
         }
         if row.closed_reason.as_deref() != Some(DISMISSED) {
@@ -51,8 +53,8 @@ fn pick(rows: Vec<Row>) -> Vec<Notice> {
     notices
 }
 
-fn from_claude(summary: &str) -> bool {
-    summary.strip_prefix(CLAUDE).is_some_and(|rest| rest.is_empty() || rest.starts_with(" · "))
+fn from_claude(row: &Row) -> bool {
+    row.summary.starts_with(CLAUDE) || row.summary.starts_with(BROWSER_PERMISSION) || row.body.starts_with(BROWSER_QUESTION)
 }
 
 pub async fn dismiss(title: &str) -> bool {
@@ -80,9 +82,16 @@ mod tests {
     }
 
     #[test]
-    fn drops_claude_with_session_title_but_keeps_other_claude_titles() {
-        let notices = pick(vec![row("a", "Claude Code · deskdeck", 10.0, None), row("b", "Claude Code encontrou um erro", 20.0, None)]);
-        assert_eq!(notices.iter().map(|n| n.key.as_str()).collect::<Vec<_>>(), ["b"]);
+    fn drops_terminal_and_browser_claude_notices_but_keeps_finished_browser_sessions() {
+        let question = Row { body: "O Claude tem uma pergunta · Silksong".into(), ..row("d", "Paridade cheat menu", 40.0, None) };
+        let notices = pick(vec![
+            row("a", "Claude Code · deskdeck", 10.0, None),
+            row("b", "Claude Code encontrou um erro: Menus de cheat do GME", 20.0, None),
+            row("c", "O Claude precisa da sua permissão: Bash", 30.0, None),
+            question,
+            row("e", "Cartão de Natal", 50.0, None),
+        ]);
+        assert_eq!(notices.iter().map(|n| n.key.as_str()).collect::<Vec<_>>(), ["e"]);
     }
 
     #[test]
