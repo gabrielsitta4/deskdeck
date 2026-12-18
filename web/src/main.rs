@@ -26,6 +26,8 @@ const DRIFT_Y: f64 = 6.0;
 const STAGE_W: f64 = 894.0;
 const STAGE_H: f64 = 393.0;
 const PORTRAIT_W: f64 = 393.0;
+const NIGHT_FROM: u32 = 22;
+const NIGHT_UNTIL: u32 = 7;
 
 #[derive(Clone, Copy, PartialEq)]
 pub enum Drag {
@@ -344,6 +346,11 @@ fn start(ui: Ui) {
         CLOCK_EVERY,
     );
     api::watch_battery(ui);
+    let dim = Memo::new(move |_| {
+        let hour = js_sys::Date::new(&ui.now.get().into()).get_hours();
+        ui.resting.get() && (hour >= NIGHT_FROM || hour < NIGHT_UNTIL)
+    });
+    Effect::new(move |_| api::dim_screen(dim.get()));
     let random = || js_sys::Math::random() * 2.0 - 1.0;
     let _ = set_interval_with_handle(move || ui.drift.set((random() * DRIFT_X, random() * DRIFT_Y)), DRIFT_EVERY);
     ui.touch();

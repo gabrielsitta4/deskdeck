@@ -52,6 +52,12 @@ pub fn alert_app(title: &str) {
     }
 }
 
+pub fn dim_screen(on: bool) {
+    if let Some((bridge, dim)) = bridge("dim") {
+        let _ = dim.call1(&bridge, &on.into());
+    }
+}
+
 #[derive(Clone, Copy, PartialEq)]
 pub struct Battery {
     pub level: u8,

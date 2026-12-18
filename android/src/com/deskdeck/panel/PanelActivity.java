@@ -28,6 +28,7 @@ import android.webkit.WebViewClient;
 public class PanelActivity extends Activity {
     static final long RETRY_MS = 5000;
     static final long BUZZ_MS = 120;
+    static final float DIM_BRIGHTNESS = 0.03f;
     static final int FULLSCREEN = View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN
             | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
             | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_STABLE;
@@ -90,6 +91,14 @@ public class PanelActivity extends Activity {
     @JavascriptInterface public boolean plugged() {
         Intent state = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
         return state != null && state.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0;
+    }
+
+    @JavascriptInterface public void dim(boolean on) {
+        runOnUiThread(() -> {
+            WindowManager.LayoutParams attributes = getWindow().getAttributes();
+            attributes.screenBrightness = on ? DIM_BRIGHTNESS : WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
+            getWindow().setAttributes(attributes);
+        });
     }
 
     void callPage(String function) {
