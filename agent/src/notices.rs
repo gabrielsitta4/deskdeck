@@ -39,7 +39,7 @@ fn rows(file: &Path) -> Vec<Row> {
 fn pick(rows: Vec<Row>) -> Vec<Notice> {
     let mut notices: Vec<Notice> = Vec::new();
     for row in rows {
-        if row.summary == CLAUDE || notices.iter().any(|notice| notice.key == row.key) {
+        if from_claude(&row.summary) || notices.iter().any(|notice| notice.key == row.key) {
             continue;
         }
         if row.closed_reason.as_deref() != Some(DISMISSED) {
@@ -49,6 +49,10 @@ fn pick(rows: Vec<Row>) -> Vec<Notice> {
     notices.sort_by_key(|notice| std::cmp::Reverse(notice.at));
     notices.truncate(KEEP);
     notices
+}
+
+fn from_claude(summary: &str) -> bool {
+    summary.strip_prefix(CLAUDE).is_some_and(|rest| rest.is_empty() || rest.starts_with(" · "))
 }
 
 pub async fn dismiss(title: &str) -> bool {
@@ -73,6 +77,12 @@ mod tests {
     fn drops_claude_and_notices_closed_on_the_pc() {
         let notices = pick(vec![row("a", CLAUDE, 10.0, None), row("b", "Firefox", 20.0, Some(DISMISSED))]);
         assert!(notices.is_empty());
+    }
+
+    #[test]
+    fn drops_claude_with_session_title_but_keeps_other_claude_titles() {
+        let notices = pick(vec![row("a", "Claude Code · deskdeck", 10.0, None), row("b", "Claude Code encontrou um erro", 20.0, None)]);
+        assert_eq!(notices.iter().map(|n| n.key.as_str()).collect::<Vec<_>>(), ["b"]);
     }
 
     #[test]
