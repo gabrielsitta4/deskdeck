@@ -7,6 +7,7 @@ const GAME_STAGGER: usize = 16;
 const CARDS: usize = 2;
 const CARDS_TALL: usize = 3;
 const CARD_FADE: f64 = 200.0;
+const LOW_BATTERY: u8 = 20;
 
 fn rank(item: &Session) -> u8 {
     match item.status {
@@ -106,7 +107,10 @@ pub fn rest(ui: Ui) -> impl IntoView {
         <section class="screen screen--rest">
             <div class="rest__top">
                 {weather(ui, "rest__weather", true)}
-                {quota(ui, "quota rest__quota")}
+                <div class="rest__status">
+                    {phone(ui)}
+                    {quota(ui, "quota rest__quota")}
+                </div>
             </div>
             <div class="rest">
                 <div class="rest__hello">{hello}</div>
@@ -115,6 +119,15 @@ pub fn rest(ui: Ui) -> impl IntoView {
                 {list}
             </div>
         </section>
+    }
+}
+
+fn phone(ui: Ui) -> impl IntoView {
+    move || {
+        ui.battery.get().map(|battery| {
+            let class = classes("rest__phone", &[("rest__phone--low", !battery.plugged && battery.level <= LOW_BATTERY)]);
+            view! { <div class=class>{battery.plugged.then(|| icon("bolt"))}{text::get().phone}<b class="quota__value">{format!("{}%", battery.level)}</b></div> }
+        })
     }
 }
 

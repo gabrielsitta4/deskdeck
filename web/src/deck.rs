@@ -5,6 +5,7 @@ use leptos::prelude::*;
 const MIN_SLOTS: usize = 12;
 const COLUMNS: usize = 4;
 const COLUMNS_TALL: usize = 3;
+const HIGH_QUOTA: u8 = 80;
 
 pub fn icon(name: &str) -> impl IntoView + use<> {
     view! { <span class="ico" inner_html=icons::svg(name)></span> }
@@ -62,7 +63,12 @@ pub fn weather(ui: Ui, class: &'static str, with_city: bool) -> impl IntoView {
 
 pub fn quota(ui: Ui, class: &'static str) -> impl IntoView {
     let percent = Memo::new(move |_| ui.snapshot.with(|snapshot| snapshot.weekly.as_ref().map(|weekly| weekly.percent)));
-    move || percent.get().map(|percent| view! { <div class=class on:click=move |_| ui.go(SESSIONS)>"Claude"<b class="quota__value">{format!("{percent}%")}</b></div> })
+    move || {
+        percent.get().map(|percent| {
+            let class = classes(class, &[("quota--high", percent >= HIGH_QUOTA)]);
+            view! { <div class=class on:click=move |_| ui.go(SESSIONS)>"Claude"<b class="quota__value">{format!("{percent}%")}</b></div> }
+        })
+    }
 }
 
 fn clock(ui: Ui) -> impl IntoView {
